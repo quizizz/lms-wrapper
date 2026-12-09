@@ -2,6 +2,22 @@
 const moment = require('moment');
 const _ = require('lodash');
 
+/**
+ * Replacement for is_js `is.url`: true for absolute http(s) URLs.
+ * Uses the WHATWG URL parser instead of is_js's backtracking regex (ReDoS).
+ */
+exports.isUrl = (value) => {
+  if (typeof value !== 'string' || value === '') {
+    return false;
+  }
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch (e) {
+    return false;
+  }
+};
+
 exports.addSeconds = (time, seconds) => {
   return moment(time).add(Number(seconds), 'seconds').valueOf();
 };

@@ -1,8 +1,8 @@
 const _ = require('lodash');
-const is = require('is_js');
 
 const OAuth = require('./oauth');
 const LMSError = require('./error');
+const { isUrl } = require('./helpers/utils');
 const debug = require('debug')('q:lms:schoology');
 
 
@@ -507,7 +507,7 @@ class Schoology {
 
       const listData = _.get(result, `data.${keyWithPaginatedResults}`, []);
       const nextPageUrl = _.get(result, 'data.links.next', '');
-      const isThereANextPage = is.url(nextPageUrl);
+      const isThereANextPage = isUrl(nextPageUrl);
       const isResponseEmpty = (!result || _.isEmpty(result) || (result.data && _.isEmpty(result.data))) || _.isEmpty(listData);
 
       if (isResponseEmpty) {

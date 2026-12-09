@@ -1,11 +1,11 @@
 /* eslint camelcase: 0 */
 
 const moment = require('moment');
+const _ = require('lodash');
 const { google } = require('googleapis');
 const LMSError = require('./error');
 const oauth2 = require('./oauth2');
 const { addSeconds } = require('./helpers/utils');
-const is = require('is_js');
 const { OAuth2 } = google.auth;
 const classroom = google.classroom('v1');
 const tokenClient = google.oauth2('v2');
@@ -505,7 +505,7 @@ class GCL {
 
   async createRegistration({ userId, courseId, topicName}) {
     const response = { status: false };
-    if(is.string(userId) && is.string(courseId)) {
+    if(_.isString(userId) && _.isString(courseId)) {
       const api = classroom.registrations.create;
       const registration = {
         feed: {
@@ -527,7 +527,7 @@ class GCL {
   }
 
   async deleteRegistration({userId, registrationId}) {
-    if(is.string(registrationId) && is.string(userId)) {
+    if(_.isString(registrationId) && _.isString(userId)) {
         const api = classroom.registrations.delete;
         const query = {
           registrationId
