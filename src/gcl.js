@@ -6,10 +6,19 @@ const { google } = require('googleapis');
 const LMSError = require('./error');
 const oauth2 = require('./oauth2');
 const { addSeconds } = require('./helpers/utils');
+
 const { OAuth2 } = google.auth;
 const classroom = google.classroom('v1');
 const tokenClient = google.oauth2('v2');
 const admin = google.admin('directory_v1');
+
+/**
+ * Generated googleapis methods read `this.context`, so they must stay bound to
+ * their resource when passed around (googleapis <= 27 closed over it instead).
+ */
+function bindApi(resource, method) {
+  return resource[method].bind(resource);
+}
 
 function assign(obj, upd = {}) {
   return Object.assign({}, obj, upd);
@@ -34,14 +43,24 @@ function getGCLTime(time) {
   };
 }
 
-function promiseMe(fx) {
-  return (...args) => new Promise((resolve, reject) => fx(...args, (err, res) => {
-    if (err) {
-      reject(err);
-    } else {
-      resolve(res);
+/**
+ * Calls a googleapis method (or any `(params, callback)` style function, which
+ * `makeRequest` / `requestWithToken` still accept) and returns a promise of the
+ * full response (`{ data, status, headers, config }`).
+ */
+function callApi(api, params) {
+  return new Promise((resolve, reject) => {
+    const ret = api(params, (err, res) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(res);
+      }
+    });
+    if (ret && typeof ret.then === 'function') {
+      ret.then(resolve, reject);
     }
-  }));
+  });
 }
 
 function checkSubmissions(submissions, info) {
@@ -69,11 +88,15 @@ class GCL {
     this.getUserToken = fxs.getToken || (() => {});
     this.setUserToken = fxs.setToken || (() => {});
 
-    this.authClient = new OAuth2(this.client_id, this.client_secret, this.redirect_uri);
+    this.authClient = new OAuth2({
+      clientId: this.client_id,
+      clientSecret: this.client_secret,
+      redirectUri: this.redirect_uri,
+    });
   }
 
   requestClient({ refresh_token, access_token, lastRefresh }) {
-    const client = new OAuth2(this.client_id, this.client_secret);
+    const client = new OAuth2({ clientId: this.client_id, clientSecret: this.client_secret });
     const expiryDate = lastRefresh ? moment(lastRefresh).add('55', 'm').valueOf() : moment().valueOf();
 
     client.setCredentials({
@@ -93,7 +116,7 @@ class GCL {
       const completeParams = Object.assign({}, params, {
         auth,
       });
-      return promiseMe(api)(completeParams);
+      return callApi(api, completeParams);
     }).then(response => {
       const newToken = auth.credentials;
       if (newToken.access_token !== tokens.access_token) {
@@ -130,7 +153,7 @@ class GCL {
     const completeParams = Object.assign({}, params, {
       auth,
     });
-    return promiseMe(api)(completeParams);
+    return callApi(api, completeParams);
   }
 
   // include state in extras
@@ -149,7 +172,7 @@ class GCL {
    * @return {String} token.access_token
    */
   getTokens(code) {
-    return promiseMe(this.authClient.getToken.bind(this.authClient))(code).then(tokens => {
+    return this.authClient.getToken(code).then(({ tokens }) => {
       return {
         access_token: tokens.access_token,
         expires_in: 3600,
@@ -161,7 +184,7 @@ class GCL {
 
   refreshToken(tokens) {
     const auth = this.requestClient(tokens);
-    return promiseMe(auth.refreshAccessToken.bind(auth))().then(t => {
+    return auth.refreshAccessToken().then(({ credentials: t }) => {
       return {
         access_token: t.access_token,
         expires_in: 3600,
@@ -173,7 +196,7 @@ class GCL {
 
   tokenInfo(userId) {
     return this.getUserToken(userId).then(tokens => {
-      return promiseMe(tokenClient.tokeninfo)({
+      return callApi(bindApi(tokenClient, 'tokeninfo'), {
         access_token: tokens.access_token,
       });
     });
@@ -197,7 +220,7 @@ class GCL {
       courseStates: 'ACTIVE',
       teacherId: 'me',
     };
-    return this.makeRequest(userId, classroom.courses.list, request).then(response => {
+    return this.makeRequest(userId, bindApi(classroom.courses, 'list'), request).then(response => {
       return response.courses || [];
     });
   }
@@ -208,7 +231,7 @@ class GCL {
 
     const request = {
       courseId: data.courseId,
-      resource: {
+      requestBody: {
         title: data.title,
         description: data.description,
         materials: links.map(link => ({
@@ -222,7 +245,7 @@ class GCL {
     };
 
     if (data.startDate) {
-      Object.assign(request.resource, {
+      Object.assign(request.requestBody, {
         scheduledTime: data.startDate,
         state: 'DRAFT',
       });
@@ -230,12 +253,12 @@ class GCL {
 
     const { grading = {} } = data;
     if (grading.isGraded) {
-      request.resource.maxPoints = grading.maxPoints || 100;
+      request.requestBody.maxPoints = grading.maxPoints || 100;
     } else {
-      request.resource.maxPoints = 0;
+      request.requestBody.maxPoints = 0;
     }
 
-    return this.makeRequest(userId, classroom.courses.courseWork.create, request);
+    return this.makeRequest(userId, bindApi(classroom.courses.courseWork, 'create'), request);
   }
 
   getAssignment(userId, { courseId, courseWorkId }) {
@@ -243,7 +266,7 @@ class GCL {
       courseId,
       id: courseWorkId,
     };
-    return this.makeRequest(userId, classroom.courses.courseWork.get, request);
+    return this.makeRequest(userId, bindApi(classroom.courses.courseWork, 'get'), request);
   }
 
   async restartAssignment(userId, data) {
@@ -257,16 +280,16 @@ class GCL {
       courseId: data.courseId,
       id: data.courseWorkId,
       updateMask: 'dueDate,dueTime',
-      resource: current,
+      requestBody: current,
     };
 
-    return this.makeRequest(userId, classroom.courses.courseWork.patch, request);
+    return this.makeRequest(userId, bindApi(classroom.courses.courseWork, 'patch'), request);
   }
 
   announce(userId, data) {
     const params = {
       courseId: data.courseId,
-      resource: {
+      requestBody: {
         text: data.text,
         materials: data.links.map(link => ({
           link,
@@ -274,7 +297,7 @@ class GCL {
         state: 'PUBLISHED',
       },
     };
-    return this.makeRequest(userId, classroom.courses.announcements.create, params);
+    return this.makeRequest(userId, bindApi(classroom.courses.announcements, 'create'), params);
   }
 
 
@@ -284,7 +307,7 @@ class GCL {
 
     const request = {
       courseId: data.courseId,
-      resource: {
+      requestBody: {
         assigneeMode: 'INDIVIDUAL_STUDENTS',
         title: data.title,
         description: data.description,
@@ -302,7 +325,7 @@ class GCL {
     };
 
     if (data.startDate) {
-      Object.assign(request.resource, {
+      Object.assign(request.requestBody, {
         scheduledTime: data.startDate,
         state: 'DRAFT',
       });
@@ -310,16 +333,16 @@ class GCL {
 
     const { grading = {} } = data;
     if (grading.isGraded) {
-      request.resource.maxPoints = grading.maxPoints || 100;
+      request.requestBody.maxPoints = grading.maxPoints || 100;
     } else {
-      request.resource.maxPoints = 0;
+      request.requestBody.maxPoints = 0;
     }
 
-    return this.makeRequest(userId, classroom.courses.courseWork.create, request);
+    return this.makeRequest(userId, bindApi(classroom.courses.courseWork, 'create'), request);
   }
 
   async _getCourseStudents(userId, { courseId, pageToken }) {
-    const api = classroom.courses.students.list;
+    const api = bindApi(classroom.courses.students, 'list');
     const request = { courseId, pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
   };
@@ -339,14 +362,14 @@ class GCL {
   }
 
   async getSingleCourseStudent(teacherId, courseId, userId) {
-    const api = classroom.courses.students.get;
+    const api = bindApi(classroom.courses.students, 'get');
     const request = { courseId, userId };
     return this.makeRequest(teacherId,api,request);
   }
 
   getStudentSubmission(userId, { courseId, courseWorkId }) {
     const info = { userId, courseId, courseWorkId };
-    const api = classroom.courses.courseWork.studentSubmissions.list;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'list');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
@@ -358,7 +381,7 @@ class GCL {
   }
 
   reclaimSubmission(userId, { courseId, courseWorkId, subId }) {
-    const api = classroom.courses.courseWork.studentSubmissions.reclaim;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'reclaim');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
@@ -367,19 +390,19 @@ class GCL {
   }
 
   addLinkToSubmission(userId, { courseId, courseWorkId, subId, url }) {
-    const api = classroom.courses.courseWork.studentSubmissions.modifyAttachments;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'modifyAttachments');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
       id: subId,
-      resource: {
+      requestBody: {
         addAttachments: [{ link: { url } }],
       },
     });
   }
 
   submitStudentAssignment(userId, { courseId, courseWorkId, subId }) {
-    const api = classroom.courses.courseWork.studentSubmissions.turnIn;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'turnIn');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
@@ -389,7 +412,7 @@ class GCL {
 
   _getAllSubmissions(userId, { courseId, courseWorkId, pageToken }) {
     const info = { userId, courseId, courseWorkId };
-    const api = classroom.courses.courseWork.studentSubmissions.list;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'list');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
@@ -418,18 +441,18 @@ class GCL {
   }
 
   gradeAssignment(userId, { courseId, courseWorkId, subId, newSub }) {
-    const api = classroom.courses.courseWork.studentSubmissions.patch;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'patch');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
       id: subId,
       updateMask: 'assignedGrade,draftGrade',
-      resource: newSub,
+      requestBody: newSub,
     });
   }
 
   returnAssignment(userId, { courseId, courseWorkId, subId }) {
-    const api = classroom.courses.courseWork.studentSubmissions.return;
+    const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'return');
     return this.makeRequest(userId, api, {
       courseId,
       courseWorkId,
@@ -438,7 +461,7 @@ class GCL {
   }
 
   async _getCourses(userId, { pageToken }) {
-    const api = classroom.courses.list;
+    const api = bindApi(classroom.courses, 'list');
     const request = { courseStates: 'ACTIVE', teacherId: 'me', pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
   };
@@ -458,7 +481,7 @@ class GCL {
   }
 
   async _getCourseTeachers(userId, { courseId, pageToken }) {
-    const api = classroom.courses.teachers.list;
+    const api = bindApi(classroom.courses.teachers, 'list');
     const request = { courseId, pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
   };
@@ -478,13 +501,13 @@ class GCL {
   }
 
   async getOrgUnits(userId) {
-    const api = admin.orgunits.list;
+    const api = bindApi(admin.orgunits, 'list');
     const request = { customerId: 'my_customer' };
     return this.makeRequest(userId, api, request);
   }
 
   async _getDomainUsers(userId, query) {
-    const api = admin.users.list;
+    const api = bindApi(admin.users, 'list');
     const request = { ...query, pageSize: 20 };
     return this.makeRequest(userId, api, request);
   };
@@ -506,7 +529,7 @@ class GCL {
   async createRegistration({ userId, courseId, topicName}) {
     const response = { status: false };
     if(_.isString(userId) && _.isString(courseId)) {
-      const api = classroom.registrations.create;
+      const api = bindApi(classroom.registrations, 'create');
       const registration = {
         feed: {
           feedType: 'COURSE_ROSTER_CHANGES',
@@ -518,7 +541,7 @@ class GCL {
           topicName,
         }
       }
-      const registeredObject = await this.makeRequest(userId, api, { resource: registration });
+      const registeredObject = await this.makeRequest(userId, api, { requestBody: registration });
       return Object.assign({ status: true }, registeredObject);
     } else {
       throw new LMSError('Not Valid userId or courseId', 'gcl.INVALID_PARAMS', {userId, courseId});
@@ -528,7 +551,7 @@ class GCL {
 
   async deleteRegistration({userId, registrationId}) {
     if(_.isString(registrationId) && _.isString(userId)) {
-        const api = classroom.registrations.delete;
+        const api = bindApi(classroom.registrations, 'delete');
         const query = {
           registrationId
         }

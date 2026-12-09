@@ -4,8 +4,9 @@
   "description": "Some LMS apis",
   "main": "src/index.js",
   "scripts": {
+    "test": "mocha \"test/unit/**/*.spec.js\"",
     "test:gcl": "mocha --no-timeouts --bail test/gcl.spec.js",
-    "test:edmodo": "mocha --no-timeouts --bail test/edmodo.spec.js"
+    "lint": "eslint src test"
   },
   "repository": {
     "type": "git",
@@ -24,7 +25,7 @@
   "dependencies": {
     "axios": "^1.22.0",
     "debug": "^4.3.2",
-    "googleapis": "27.0.0",
+    "googleapis": "^191.0.0",
     "lodash": "^4.18.1",
     "moment": "^2.31.0"
   },
@@ -34,5 +35,8 @@
     "eslint-plugin-import": "^2.23.4",
     "mocha": "^12.0.3",
     "nock": "^14.0.17"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
