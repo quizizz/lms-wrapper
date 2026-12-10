@@ -63,12 +63,6 @@ function callApi(api, params) {
   });
 }
 
-function checkSubmissions(submissions, info) {
-  if (!submissions || submissions.length === 0) {
-    throw new LMSError('No submissions found', 'gcl.NO_SUBMISSIONS', info);
-  }
-}
-
 /**
  * @class GCL
  */
@@ -345,7 +339,7 @@ class GCL {
     const api = bindApi(classroom.courses.students, 'list');
     const request = { courseId, pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
-  };
+  }
 
   async getCourseStudents(userId, { courseId }) {
     const students = [];
@@ -354,7 +348,7 @@ class GCL {
     do {
       count += 1;
       const response = await this._getCourseStudents(userId, { courseId, pageToken: nextPageToken });
-      nextPageToken = response.nextPageToken,
+      nextPageToken = response.nextPageToken;
       students.push(...(response.students || []));
     } while (nextPageToken && count < 10);
 
@@ -364,11 +358,10 @@ class GCL {
   async getSingleCourseStudent(teacherId, courseId, userId) {
     const api = bindApi(classroom.courses.students, 'get');
     const request = { courseId, userId };
-    return this.makeRequest(teacherId,api,request);
+    return this.makeRequest(teacherId, api, request);
   }
 
   getStudentSubmission(userId, { courseId, courseWorkId }) {
-    const info = { userId, courseId, courseWorkId };
     const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'list');
     return this.makeRequest(userId, api, {
       courseId,
@@ -411,7 +404,6 @@ class GCL {
   }
 
   _getAllSubmissions(userId, { courseId, courseWorkId, pageToken }) {
-    const info = { userId, courseId, courseWorkId };
     const api = bindApi(classroom.courses.courseWork.studentSubmissions, 'list');
     return this.makeRequest(userId, api, {
       courseId,
@@ -464,16 +456,14 @@ class GCL {
     const api = bindApi(classroom.courses, 'list');
     const request = { courseStates: 'ACTIVE', teacherId: 'me', pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
-  };
+  }
 
   async getPaginatedCourses(userId) {
     const courses = [];
     let nextPageToken;
-    let count = 0;
     do {
-      count += 1;
       const response = await this._getCourses(userId, { pageToken: nextPageToken });
-      nextPageToken = response.nextPageToken,
+      nextPageToken = response.nextPageToken;
       courses.push(...(response.courses || []));
     } while (nextPageToken);
 
@@ -484,16 +474,14 @@ class GCL {
     const api = bindApi(classroom.courses.teachers, 'list');
     const request = { courseId, pageToken, pageSize: 20 };
     return this.makeRequest(userId, api, request);
-  };
+  }
 
   async getPaginatedCourseTeachers(userId, { courseId }) {
     const teachers = [];
     let nextPageToken;
-    let count = 0;
     do {
-      count += 1;
       const response = await this._getCourseTeachers(userId, { courseId, pageToken: nextPageToken });
-      nextPageToken = response.nextPageToken,
+      nextPageToken = response.nextPageToken;
       teachers.push(...(response.teachers || []));
     } while (nextPageToken);
 
@@ -510,25 +498,22 @@ class GCL {
     const api = bindApi(admin.users, 'list');
     const request = { ...query, pageSize: 20 };
     return this.makeRequest(userId, api, request);
-  };
+  }
 
   async getPaginatedDomainUsers(userId, query) {
     const users = [];
     let nextPageToken;
-    let count = 0;
     do {
-      count += 1;
       const response = await this._getDomainUsers(userId, { ...query, pageToken: nextPageToken });
-      nextPageToken = response.nextPageToken,
+      nextPageToken = response.nextPageToken;
       users.push(...(response.users || []));
     } while (nextPageToken);
 
     return users;
-  };
+  }
 
-  async createRegistration({ userId, courseId, topicName}) {
-    const response = { status: false };
-    if(_.isString(userId) && _.isString(courseId)) {
+  async createRegistration({ userId, courseId, topicName }) {
+    if (_.isString(userId) && _.isString(courseId)) {
       const api = bindApi(classroom.registrations, 'create');
       const registration = {
         feed: {
@@ -539,27 +524,24 @@ class GCL {
         },
         cloudPubsubTopic: {
           topicName,
-        }
-      }
+        },
+      };
       const registeredObject = await this.makeRequest(userId, api, { requestBody: registration });
       return Object.assign({ status: true }, registeredObject);
-    } else {
-      throw new LMSError('Not Valid userId or courseId', 'gcl.INVALID_PARAMS', {userId, courseId});
-      return response;
     }
+    throw new LMSError('Not Valid userId or courseId', 'gcl.INVALID_PARAMS', { userId, courseId });
   }
 
-  async deleteRegistration({userId, registrationId}) {
-    if(_.isString(registrationId) && _.isString(userId)) {
-        const api = bindApi(classroom.registrations, 'delete');
-        const query = {
-          registrationId
-        }
-        const response = await this.makeRequest(userId, api, query);
-        return response;
-    } else {
-      throw new LMSError('Not Valid userId or registrationId', 'gcl.INVALID_PARAMS', {userId, registrationId});
+  async deleteRegistration({ userId, registrationId }) {
+    if (_.isString(registrationId) && _.isString(userId)) {
+      const api = bindApi(classroom.registrations, 'delete');
+      const query = {
+        registrationId,
+      };
+      const response = await this.makeRequest(userId, api, query);
+      return response;
     }
+    throw new LMSError('Not Valid userId or registrationId', 'gcl.INVALID_PARAMS', { userId, registrationId });
   }
 }
 

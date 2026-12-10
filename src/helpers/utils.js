@@ -48,4 +48,4 @@ exports.paginatedCollect = async (lms, requestConfig, stringifyValues) => {
     }
   }
   return results;
-}
+};

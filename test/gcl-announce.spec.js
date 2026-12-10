@@ -27,7 +27,7 @@ console.log({
   refresh_token: process.env.GCL_TEACHER_REFRESH,
   client_id: process.env.GCL_ID,
   client_secret: process.env.GCL_SECRET,
-})
+});
 
 
 describe('GCL', () => {
@@ -36,7 +36,7 @@ describe('GCL', () => {
       client_id,
       client_secret,
       redirect_uri: 'https://google.com/lms/gcl/callback',
-      scope: ['all']
+      scope: ['all'],
     };
 
     const teacher = new GCL('teacher', emitter, opts, {}, {
