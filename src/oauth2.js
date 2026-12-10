@@ -3,7 +3,7 @@
 const axios = require('axios');
 const { URL, URLSearchParams } = require('url');
 
-const LMSError = require('./error.js');
+const LMSError = require('./error');
 
 function handleError(err) {
   if (err.response) {

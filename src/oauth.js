@@ -5,7 +5,7 @@ const { URL, URLSearchParams } = require('url');
 
 const _ = require('lodash');
 const axios = require('axios').default;
-const is = require('is_js');
+const { isUrl } = require('./helpers/utils');
 const debug = require('debug')('q:lms:oauth');
 class OAuth {
   constructor({
@@ -138,7 +138,7 @@ class OAuth {
       throw new Error('Access token not found wile making request');
     }
   
-    const url = is.url(requestConfig.url)
+    const url = isUrl(requestConfig.url)
       ? OAuth.appendQuery(requestConfig.url, requestConfig.query || {})
       : OAuth.makeURL(this.apiBase, requestConfig.url, requestConfig.query || {});
     const oAuthHeader = this.getOAuthHeader();

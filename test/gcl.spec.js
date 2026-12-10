@@ -2,7 +2,7 @@
 
 const EventEmitter = require('events').EventEmitter;
 
-const hold = require('hold-it');
+const hold = require('./helpers/hold');
 const expect = require('chai').expect;
 const { GCL } = require('../src/index');
 

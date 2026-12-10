@@ -1,11 +1,12 @@
 {
   "name": "@quizizz/lms",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "description": "Some LMS apis",
   "main": "src/index.js",
   "scripts": {
+    "test": "mocha \"test/unit/**/*.spec.js\"",
     "test:gcl": "mocha --no-timeouts --bail test/gcl.spec.js",
-    "test:edmodo": "mocha --no-timeouts --bail test/edmodo.spec.js"
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src test"
   },
   "repository": {
     "type": "git",
@@ -22,17 +23,26 @@
   },
   "homepage": "https://github.com/quizizz/lms-wrapper#readme",
   "dependencies": {
-    "axios": "0.21.1",
+    "axios": "^1.22.0",
     "debug": "^4.3.2",
-    "googleapis": "27.0.0",
-    "is_js": "^0.9.0",
-    "lodash": "^4.17.20",
-    "moment": "2.22.2"
+    "googleapis": "^191.0.0",
+    "lodash": "^4.18.1",
+    "moment": "^2.31.0"
   },
   "devDependencies": {
-    "chai": "4.1.2",
-    "eslint": "^7.28.0",
+    "chai": "^4.5.0",
+    "eslint": "^9.39.5",
     "eslint-plugin-import": "^2.23.4",
-    "hold-it": "^1.0.1"
+    "mocha": "^12.0.3",
+    "nock": "^14.0.17"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "mocha": {
+      "glob": "^14.0.9",
+      "minimatch": "^11.0.12"
+    }
   }
 }

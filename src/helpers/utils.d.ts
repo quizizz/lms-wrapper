@@ -6,3 +6,4 @@ interface LMS {
   makeRequest<T>(req: RequestConfig, retry?: number): T;
 }
 export function paginatedCollect<T>(lms: LMS, req: RequestConfig, stringifyValues: any): Promise<T[]>;
+export function isUrl(value: unknown): boolean;
